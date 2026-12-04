@@ -1,20 +1,20 @@
 ---
 name: forgeline-utility-app
 description: >-
-  Template para criar novo app Android da linha Forgeline (utilitários offline-first, Tier 1/2).
-  Dado: nome, slug, accent color e features — guia copiar :core:* do ScanForge, trocar identidade
+  Template para criar novo app Flutter da linha Forgeline (utilitários offline-first, Tier 1/2).
+  Dado: nome, slug, accent color e features — guia copiar lib/core/* do ScanForge, trocar identidade
   (package/cor/nome/ícone/ProductIds), definir free vs Pro, gerar ASO/paywall/onboarding no padrão
   da linha e entregar o pacote completo na Área de Trabalho (AAB + screenshots + ASO + legal).
-  Invocar quando: "PDFForge", "FileForge", "SignForge", "novo app Forgeline" ou qualquer utilitário
-  da linha. NÃO usar para apps de frases/mensagens em PT-BR (ver skill monetizacao-flutter).
+  Invocar quando: "PDFForge", "FileForge", "SignForge", "ReceiptForge", "novo app Forgeline" ou
+  qualquer utilitário da linha. NÃO usar para apps de frases/mensagens em PT-BR (ver design-premium-frases).
 ---
 
-# Forgeline — Skill: Novo App Utilitário
+# Forgeline — Skill: Novo App Utilitário (Flutter)
 
-Fonte canônica e fonte da verdade = **`C:\Users\Particular\Desktop\forgeline-scanforge`** (ScanForge v1).
-Quando um detalhe técnico estiver ambíguo, abra o arquivo correspondente no ScanForge e copie.
+**Fonte canônica:** `C:\Users\Particular\Desktop\forgeline-scanforge` (ScanForge v1 — Flutter).
+Quando um detalhe técnico estiver ambíguo, abrir o arquivo correspondente no ScanForge e copiar.
 Trabalhe **em fases com commit por fase**. Builds e git SEMPRE via **PowerShell** (nunca Bash).
-NUNCA hardcode preços, moedas ou strings fora de resources.
+NUNCA hardcode preços, moedas ou strings dentro do código Dart.
 
 ---
 
@@ -22,98 +22,91 @@ NUNCA hardcode preços, moedas ou strings fora de resources.
 
 Pedir ao usuário se não fornecido:
 - **Nome do app** (ex.: `PDFForge`)
-- **Slug** (ex.: `pdfforge`) — usado no package e ProductIds
+- **Slug** (ex.: `pdfforge`) — usado no package ID e product IDs
 - **Accent color** (ex.: `#DC2626`) — único token que muda por app no design system
 - **Core feature** (ex.: "PDF reader, editor, annotations, form filler")
 - **Free tier**: o que é grátis e qual é o limite (ex.: "open/view: unlimited; edit: 3/day")
 - **Pro benefits**: 4–6 benefícios do paywall
-- **Onboarding 3 telas**: título + subtítulo de cada
+- **Onboarding 3 telas**: ícone + título + subtítulo de cada
 
 ---
 
-## B. O que NUNCA muda (copiar diretamente do ScanForge, sem modificação)
+## B. Stack da linha Forgeline (Flutter)
+
+```yaml
+# pubspec.yaml — dependências base da linha (versões verificadas no ScanForge)
+dependencies:
+  flutter:
+    sdk: flutter
+  google_fonts: ^6.3.0        # Inter (sem bundle manual de TTF)
+  lucide_icons_flutter: ^4.0.3
+  provider: ^6.1.2
+  go_router: ^14.6.3
+  sqflite: ^2.4.0
+  path_provider: ^2.1.0
+  shared_preferences: ^2.3.2
+  path: ^1.9.0
+  in_app_purchase: ^3.2.0
+  permission_handler: ^11.3.1
+  share_plus: ^10.1.4
+  uuid: ^4.5.1
+  intl: ^0.19.0
+  flutter_local_notifications: ^18.0.0
+```
+
+Adicionar por app conforme necessidade:
+- `camera: ^0.11.0` — apps de scanner/câmera
+- `image: ^4.3.0` — processamento de imagem
+- `pdf: ^3.11.0` ou `printing: ^5.13.0` — geração de PDF
+- `google_mlkit_text_recognition: ^0.13.0` — OCR
+- `local_auth: ^2.3.0` — App Lock biométrico
+
+---
+
+## C. O que NUNCA muda (copiar diretamente do ScanForge)
 
 ```
-:core:common         # Result<T>, AppDispatchers, extensions, Clock, FileNameFormatter
-:core:designsystem   # Tema Forgeline, Inter (bundled), Material Symbols Rounded, ForgeButton etc.
-:core:ui             # EmptyState, ProBadge, ConfirmDialog, LoadingOverlay, StepIndicator
-:core:billing        # BillingRepository, EntitlementManager, FreeTierLimits, ProductIds
-:core:paywall        # PaywallScreen, PaywallViewModel, PaywallTrigger, PaywallConfig
-:core:onboarding     # OnboardingScreen 3 telas parametrizável
-:core:settings       # Settings base: assinatura, idioma, tema, App Lock, privacidade
-:core:security       # AppLock (BiometricPrompt + PIN), CryptoManager (Tink), FLAG_SECURE
-:core:storage        # FileStore (filesDir), ExportManager (MediaStore / SAF / FileProvider)
-:core:analytics      # AnalyticsTracker interface + NoOpAnalyticsTracker (default)
-:core:database       # Room DB base, migrations explícitas, exportSchema=true
-:core:testing        # fakes: FakeBillingClientWrapper, FakeClock, TestDispatchers
+lib/core/theme/app_colors.dart   # AppColors com accent placeholder, tokens Forgeline
+lib/core/theme/app_theme.dart    # AppTheme.light() / dark() — Material 3, Inter
+lib/core/billing/entitlement.dart        # Entitlement sealed, offline cache 7 dias
+lib/core/billing/purchase_service.dart  # PurchaseService (in_app_purchase)
+lib/core/common/app_state.dart   # ThemeMode, onboardingDone, shared_preferences
+lib/screens/onboarding/          # OnboardingScreen 3 páginas parametrizável
+lib/screens/settings/            # SettingsScreen base (tema, Pro, restaurar)
+lib/shared/main_shell.dart       # NavigationBar + FAB Scan
+lib/navigation/app_router.dart   # GoRouter com redirect onboarding
 ```
-
-**Regra de dependência:** `feature:*` depende de `core:*`. `core:*` NUNCA depende de `feature:*`.
-Módulos `:core:*` não contêm nada específico do domínio do app (scanner, pdf tools, etc.).
 
 **Princípios que NUNCA mudam:**
-- Offline-first absoluto: nenhuma function principal depende de servidor
-- Nenhuma chamada HTTP no app (Play Billing usa Play Store, não HTTP direto do app)
-- Nenhum SDK de analytics, ads, attribution ou crash reporting de terceiros
-- Sem hardcode de preços/moedas — sempre `ProductDetails.formattedPrice`
-- targetSdk 36, minSdk 26, 16 KB page size obrigatório
-- Países: Tier 1 + Tier 2 (sem Brasil no lançamento — identidade separada dos apps BR)
-- Idiomas UI: `en` (padrão), `es`, `pt` — Inter bundled, sem downloadable fonts
-- Tema claro e escuro; Dynamic Color desligado por padrão (preservar marca)
+- Offline-first absoluto: nenhuma função principal precisa de internet
+- Nenhum SDK de analytics, ads ou tracking — AnalyticsTracker é sempre NoOp
+- Sem hardcode de preços: sempre `ProductDetails.localizedPrice`
+- Fontes via `google_fonts` (Inter) — sem bundle manual de TTF
+- Compatible com TODAS as arquiteturas — Flutter gera automático
+- Sem Brasil no lançamento: Tier 1 (EUA, UK, AU, CA) + Tier 2 (EU, ES, MX)
+- Tema claro e escuro; Dynamic Color desligado (preservar marca ForgeBlue)
+- targetSdk 36, minSdk 26
 
 ---
 
-## C. O que MUDA por app (checklist completo)
+## D. O que MUDA por app (checklist completo)
 
 ```
-[ ] Package: com.forgelinelabs.{slug}  |  applicationId debug: com.forgelinelabs.{slug}.debug
-[ ] App name: res/values/strings.xml, values-es/, values-pt/
-[ ] Accent color: substituir #2563EB → {newHex} em AppColors.kt e tokens de tema
-[ ] Adaptive icon: foreground vetorial + background sólido + monochrome (Android 13+)
-[ ] ProductIds: {slug}_pro  /  {slug}_pro_lifetime
-[ ] FreeTierLimits: limites específicos deste app (centralizados, nunca espalhados no código)
-[ ] AppConfigModule: ProProductName, paywallBenefits, onboardingPages, lifetimeEnabled
-[ ] Feature modules: criar :feature/{função_principal} e outros específicos do domínio
-[ ] strings.xml: todas as strings do domínio (nenhuma string hardcoded no código)
-[ ] ASO: título, descrição, keywords — invocar skill aso-utility-global
-[ ] Privacy Policy / Terms: gerar com novo nome em docs/
-[ ] DATA_SAFETY.md: revisar SDKs do novo app
-[ ] PRICING.md: mesmo padrão de preços da seção E
-[ ] FORGELINE_STANDARD.md: adicionar o novo app à lista da linha
-[ ] CLAUDE.md: atualizar com nome/função/accent do novo app
-[ ] moreApps em TODOS os apps existentes: adicionar o novo app na lista
-```
-
----
-
-## D. AppConfig — injeção em :app
-
-```kotlin
-// :app/src/main/java/.../AppConfigModule.kt
-@Module @InstallIn(SingletonComponent::class)
-object AppConfigModule {
-    @Provides @Singleton
-    fun provideAppConfig(): AppConfig = AppConfig(
-        appName         = R.string.app_name,
-        proProductName  = "{AppName} Pro",
-        accentColor     = Color(0xFF______),   // ex: 0xFFDC2626 para PDFForge
-        lifetimeEnabled = false,               // ativar via flag quando pronto p/ testar
-        paywallBenefits = listOf(
-            PaywallBenefit(Icons.Outlined.TextFields, R.string.paywall_benefit_1),
-            PaywallBenefit(Icons.Outlined.PictureAsPdf, R.string.paywall_benefit_2),
-            // 4-5 benefícios no total
-        ),
-        onboardingPages = listOf(
-            OnboardingPage(R.string.onboarding_1_title, R.string.onboarding_1_body, R.raw.anim_1),
-            OnboardingPage(R.string.onboarding_2_title, R.string.onboarding_2_body, R.raw.anim_2),
-            OnboardingPage(R.string.onboarding_3_title, R.string.onboarding_3_body, R.raw.anim_privacy),
-        ),
-        moreApps = listOf(
-            // adicionar os outros apps da linha conforme forem lançados
-            ForgelineApp("ScanForge", "com.forgelinelabs.scanforge", "PDF Scanner & OCR", ...),
-        ),
-    )
-}
+[ ] Package: com.forgelinelabs.{slug}
+[ ] pubspec.yaml: name, description, version 1.0.0+1
+[ ] android/app/build.gradle.kts: applicationId
+[ ] android/app/src/main/AndroidManifest.xml: label
+[ ] ios/Runner/Info.plist: CFBundleName
+[ ] lib/core/theme/app_colors.dart: accent color ({slug}Blue = Color(0xFF______))
+[ ] lib/core/theme/app_theme.dart: referência à nova cor accent
+[ ] lib/core/billing/purchase_service.dart: productPro = '{slug}_pro', productLifetime = '{slug}_pro_lifetime'
+[ ] lib/screens/onboarding/: 3 páginas (ícone + título + subtítulo do domínio)
+[ ] lib/screens/home/: tela principal do domínio (library de documentos/arquivos/etc)
+[ ] lib/data/: modelo de dados principal + sqflite schema
+[ ] lib/screens/settings/: seção "More from Forgeline" com os outros apps
+[ ] assets/images/: imagens do onboarding (placeholder ou Lottie)
+[ ] CLAUDE.md: nome, accent, free tier, fases
+[ ] docs/PRIVACY_POLICY.md, docs/TERMS.md, docs/DATA_SAFETY.md
 ```
 
 ---
@@ -124,137 +117,111 @@ object AppConfigModule {
 |------|-----------|-----------|--------|
 | Subscription | `{slug}_pro` | `weekly` (P1W) | — |
 | | | `monthly` (P1M) | — |
-| | | `annual` (P1Y) | `annual-trial-7d` (7 dias free, apenas novos assinantes) |
-| In-app (non-consumable) | `{slug}_pro_lifetime` | — | controlado por `lifetimeEnabled` |
+| | | `annual` (P1Y) | `annual-trial-7d` (7 dias free, só novos assinantes) |
+| In-app (non-consumable) | `{slug}_pro_lifetime` | — | `lifetimeEnabled = false` até testes |
 
-- Annual pré-selecionado no paywall. Badge "BEST VALUE · Save X%".
-- Save% = `(weeklyAnnualized - annual) / weeklyAnnualized * 100` — calcular de `priceAmountMicros`.
-- Grace period 7 dias + account hold ativados no Console.
-- Lembrete de trial: WorkManager, 2 dias antes do fim, notificação local `POST_NOTIFICATIONS`.
-
-**Preços de referência (hipóteses — configurar no Console, nunca no código):**
+**Regras de preço (configurar no Console, NUNCA no código):**
 
 | Mercado | Weekly | Monthly | Annual (trial) | Lifetime |
 |---------|--------|---------|----------------|---------|
 | EUA/CA/AU/NZ/IE | $4.99 | $7.99 | $29.99 | $59.99 |
 | Reino Unido | £4.49 | £6.99 | £27.99 | £54.99 |
 | Zona do euro | €4.99 | €7.99 | €29.99 | €59.99 |
-| CH/NO/SE/DK | ~+10–15% sobre USD | | | |
 | PL/CZ/HU/RO | ~$2.49 eq. | ~$3.99 eq. | ~$17.99 eq. | ~$34.99 eq. |
 | MX/CL/CO | ~$2.49 eq. | ~$3.99 eq. | ~$14.99 eq. | ~$29.99 eq. |
-| Argentina | ~$1.49 eq. | ~$2.49 eq. | ~$9.99 eq. | ~$19.99 eq. |
 
 ---
 
 ## F. Paywall (sem dark patterns — regras invioláveis)
 
-- **X visível desde o início** — nenhum fechar escondido, timer fake, countdown
-- Preços 100% via `ProductDetails.formattedPrice` — NUNCA chumbar valor ou moeda
-- Linha do tempo do trial: *Today: full access* → *Day 5: reminder* → *Day 7: charged*
-- Offline → "Connect to internet to start trial — all free features work offline"
-- Restore purchases visível (link no rodapé)
+- **X visível desde o início** — sem delay, sem esconder atrás de outros elementos
+- Preços 100% via `ProductDetails.localizedPrice` — NUNCA chumbar valor ou moeda
 - Annual pré-selecionado; Weekly como alternativa
+- Badge "BEST VALUE · Save X%" — calcular: `((weeklyAnual - annual) / weeklyAnual * 100).toInt()`
+- Offline → "Connect to internet to start trial — all free features work offline"
 - Disclosure: preço exato, período, renovação automática, "Cancel anytime in Google Play"
-- Link para Terms e Privacy no rodapé (telas locais no app)
+- Restore purchases visível (link no rodapé)
 
-Gatilhos (`PaywallTrigger`):
-`ONBOARDING`, `FEATURE_TAPPED`, `LIMIT_REACHED`, `SETTINGS_UPGRADE`, `HOME_BANNER`
-
----
-
-## G. Build requirements Android
-
-```kotlin
-// android/app/build.gradle.kts
-android {
-    compileSdk = 36
-    defaultConfig { minSdk = 26; targetSdk = 36 }
-    packaging {
-        jniLibs { useLegacyPackaging = false } // Android 15+ 16 KB page size
-    }
-}
-```
-
-```xml
-<!-- AndroidManifest.xml <application> -->
-android:extractNativeLibs="false"
-```
-
-Toolchain mínimo: AGP ≥ 8.9.1, Gradle ≥ 8.11.1, Kotlin ≥ 2.1.0, Play Billing Library ≥ 8.x.
-Para libs nativas (OpenCV etc.): confirmar `zipalign -c -P 16 -v 4` passa antes de publicar.
-
----
-
-## H. Aba "More Apps" (outros apps da linha)
-
-Toda tela de Settings deve ter seção **"More from Forgeline"**:
-
-```kotlin
-// :core:settings — componente reutilizável
-@Composable
-fun MoreAppsSection(apps: List<ForgelineApp>) {
-    apps.forEach { app ->
-        ForgeListItem(
-            title = app.name,
-            subtitle = app.shortDescription,
-            leadingIcon = { AsyncImage(model = app.iconRes, ...) },
-            onClick = { openPlayStore(app.playStoreUrl) }
-        )
-    }
-}
-
-data class ForgelineApp(
-    val name: String,
-    val packageName: String,
-    val shortDescription: String,
-    @DrawableRes val iconRes: Int,
-    val playStoreUrl: String = "https://play.google.com/store/apps/details?id=$packageName",
-)
-```
-
-**Ao lançar novo app:** atualizar `moreApps` em TODOS os apps existentes da linha.
-
----
-
-## I. Privacy checklist (inegociável)
-
-```
-[ ] Nenhuma chamada HTTP no código do app (verificar com Android Network Profiler)
-[ ] Nenhum SDK de analytics/ads — AnalyticsTracker sempre é NoOp no release
-[ ] Verificar merged manifest: listar cada permissão e qual dep a trouxe
-[ ] Avaliar publicar SEM INTERNET (forte argumento de marketing se possível)
-[ ] dataExtractionRules (API 31+): excluir documentos/banco/chaves do Auto Backup
-[ ] Timber com apenas DebugTree: nenhum conteúdo de documento nos logs de release
-[ ] Arquivos do usuário em filesDir (nunca em external storage público)
-[ ] FLAG_SECURE como opção no App Lock
-[ ] Gerar docs/PRIVACY_AUDIT.md: cada permissão + origem (qual dep a trouxe)
-[ ] Gerar docs/DATA_SAFETY.md: respostas honestas (verificar SDKs: ML Kit, Play Billing)
-[ ] Gerar docs/PRIVACY_POLICY.md e docs/TERMS.md para hospedar (GitHub Pages)
+```dart
+// lib/screens/paywall/paywall_screen.dart — padrão
+// Gatilhos: onboarding final, feature_tapped, limit_reached, settings_upgrade
 ```
 
 ---
 
-## J. Delivery package (Área de Trabalho — só terminou quando isso existir)
+## G. Entitlement offline-first
+
+```dart
+// Copiar lib/core/billing/entitlement.dart do ScanForge sem modificação.
+// Cache no SharedPreferences: isPro + source + lastVerifiedAt.
+// Se Play indisponível → usar cache por até 7 dias.
+// Expor via PurchaseService (ChangeNotifier) consumido por Provider.
+```
+
+---
+
+## H. Build / Android
+
+```
+// android/app/build.gradle.kts (Flutter gera automático — não mudar estrutura)
+// Verificar que targetSdk = 36, minSdk = 26 no flutter_project
+// 16KB page size: flutter build appbundle já garante automaticamente
+// Kotlin: usar versão do Flutter (não fixar manualmente)
+```
 
 ```powershell
-# Detectar Desktop
-$desktop = [Environment]::GetFolderPath("Desktop")
-# Pasta: nunca sobrescrever entrega anterior
-$folder = "$desktop\{AppName}-Release-v1.0.0"
+flutter build appbundle --release   # AAB para Play Console
+flutter build apk --release         # APK universal (testar no device)
+flutter analyze && flutter test     # antes de qualquer entrega
 ```
 
-Estrutura exata:
+---
+
+## I. Seção "More from Forgeline" (Settings)
+
+```dart
+// lib/screens/settings/more_apps_section.dart
+class ForgelineApp {
+  final String name, packageName, shortDescription;
+  final IconData icon;
+  const ForgelineApp({required this.name, required this.packageName,
+    required this.shortDescription, required this.icon});
+  String get playStoreUrl => 'https://play.google.com/store/apps/details?id=$packageName';
+}
+
+// Adicionar ao settings de TODOS os apps ao lançar novo app
+const forgelineApps = [
+  ForgelineApp(name: 'ScanForge', packageName: 'com.forgelinelabs.scanforge',
+    shortDescription: 'PDF Scanner & OCR', icon: LucideIcons.scanLine),
+];
+```
+
+---
+
+## J. Privacy checklist (inegociável)
+
+```
+[ ] Nenhuma chamada HTTP no app (usar flutter_network_profiler para verificar)
+[ ] Nenhum SDK de analytics/ads — zero trackers no pubspec.yaml
+[ ] Verificar permissões do merged manifest final (AndroidManifest gerado pelo pub)
+[ ] Arquivos do usuário em getApplicationDocumentsDirectory() (não external público)
+[ ] Nenhum dado de usuário nos logs de release (kDebugMode antes de print)
+[ ] Gerar docs/PRIVACY_POLICY.md e docs/TERMS.md para hospedar (GitHub Pages)
+[ ] Preencher docs/DATA_SAFETY.md honestamente (in_app_purchase = dados de pagamento Play)
+```
+
+---
+
+## K. Delivery package (Desktop — só terminou quando isso existir)
+
 ```
 {AppName}-Release-v1.0.0/
 ├── 01-builds/
-│   ├── {App}-v1.0.0-release.aab      (AAB assinado para a Play Console)
-│   ├── {App}-v1.0.0-release.apk      (universal, para testar no celular)
-│   ├── {App}-v1.0.0-debug.apk        (com developer menu Pro/Free)
-│   ├── mapping.txt                    (mapeamento R8 — subir na Play)
-│   └── BUILD_INFO.md                 (versionCode, SHA-256, 16KB check, permissões)
+│   ├── {App}-v1.0.0-release.aab      (AAB assinado para Play Console)
+│   ├── {App}-v1.0.0-release.apk      (APK universal, testar no device)
+│   └── BUILD_INFO.md                 (versionCode, targetSdk, permissões)
 ├── 02-signing/
 │   ├── upload-keystore.jks
-│   ├── keystore.properties
 │   └── IMPORTANT-BACKUP-THIS.md
 ├── 03-store-listing/
 │   └── {locale}/title.txt + short.txt + full.txt + release_notes.txt
@@ -266,43 +233,33 @@ Estrutura exata:
 ├── 07-legal/
 │   ├── privacy-policy.md
 │   └── terms.md
-├── 08-play-console/
-│   ├── data-safety.md
-│   ├── subscriptions-setup.md        (product IDs, base plans, preços por país)
-│   ├── countries.md                  (Tier 1 + Tier 2, sem Brasil)
-│   └── launch-checklist.md
-└── 09-source/
-    └── {app}-source-v1.0.0.zip       (sem build/, .gradle/, keystore)
+└── 08-play-console/
+    ├── data-safety.md
+    ├── subscriptions-setup.md
+    └── launch-checklist.md
 ```
 
-BUILD_INFO.md deve confirmar:
-- targetSdk = 36
-- Resultado do `zipalign -c -P 16 -v 4` (16KB alinhado ✓)
-- Lista de todas as permissões no merged manifest final
-- SHA-256 do AAB e do APK
-
 ---
 
-## K. Fases de execução (seguir esta ordem, commit ao final de cada)
+## L. Fases de execução (commit ao final de cada)
 
-1. **Fundação** — projeto, version catalog (versões verificadas), build-logic, módulos vazios, Hilt, tema, NavHost, edge-to-edge, splash, strings en/es/pt, CI
-2. **Armazenamento** — Room, FileStore, Home com CRUD, busca por nome, lixeira
-3. **Core feature** — a função principal do app
-4. **Exportação** — gerar outputs, share, SAF, MediaStore
-5. **Billing e paywall** — EntitlementManager, produtos, paywall completo, onboarding, restaurar
+1. **Fundação** — `flutter create`, pubspec, tema accent, go_router, onboarding 3 telas, billing stub, AppState, CI
+2. **Armazenamento** — modelo de dados principal, sqflite schema, home library com CRUD, busca
+3. **Core feature** — a função principal do app (scanner, PDF reader, etc.)
+4. **Exportação** — share_plus, MediaStore, SAF, PDF/formatos de saída
+5. **Billing** — PurchaseService completo, paywall, trial 7d, lembrete notificação, restaurar
 6. **Features Pro** — tudo que fica atrás do paywall
-7. **Segurança e settings** — App Lock, backup criptografado, Settings completas
-8. **Polimento** — acessibilidade (TalkBack, contraste AA, 48dp), layouts adaptativos, baseline profiles, R8
-9. **Release** — AAB assinado, delivery package completo
-10. **Template** — atualizar FORGELINE_STANDARD.md, moreApps nos outros apps, CLAUDE.md
+7. **Polimento** — acessibilidade (semantics, contraste AA, 48dp targets), dark mode, R8
+8. **Release** — AAB assinado, delivery package, flutter analyze limpo
+9. **Template** — atualizar skill + moreApps nos outros apps da linha
 
 ---
 
-## L. Próximos apps da linha (backlog)
+## M. Backlog da linha Forgeline
 
 | App | Slug | Accent | Core feature |
 |-----|------|--------|-------------|
-| **ScanForge** | scanforge | #2563EB (blue) | ✅ APP 1 — PDF scanner + OCR |
+| **ScanForge** | scanforge | #2563EB (blue) | APP 1 ATIVO — PDF scanner + OCR (Flutter) |
 | PDFForge | pdfforge | #DC2626 (red) | PDF reader, editor, anotações |
 | FileForge | fileforge | #0D9488 (teal) | gerenciador de arquivos |
 | SignForge | signforge | #7C3AED (purple) | assinatura de documentos |
